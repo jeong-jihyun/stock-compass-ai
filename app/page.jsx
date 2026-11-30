@@ -66,6 +66,48 @@ async function fetchNaverNews(clientId, clientSecret, query, display = 7) {
 const stripHtml = s => s?.replace(/<[^>]+>/g,"").replace(/&quot;/g,'"').replace(/&amp;/g,"&").replace(/&#[0-9]+;/g,"") || "";
 let _apiConfig = { clientId:"", clientSecret:"", mode:"claude" };
 
+// ── 실제 주식 가격 API ──
+// Yahoo Finance (미국 주식·ETF): allorigins CORS 프록시 경유
+async function fetchYahooPrice(ticker) {
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1d`;
+    const proxy = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
+    const res = await fetch(proxy, { cache: "no-store" });
+    if (!res.ok) return null;
+    const wrapper = await res.json();
+    const data = JSON.parse(wrapper.contents);
+    const price = data?.chart?.result?.[0]?.meta?.regularMarketPrice;
+    return price ?? null;
+  } catch { return null; }
+}
+
+// 업비트 Public API (암호화폐)
+async function fetchUpbitPrice(market) {
+  try {
+    const res = await fetch(`https://api.upbit.com/v1/ticker?markets=${market}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.[0]?.trade_price ?? null;
+  } catch { return null; }
+}
+
+// 미국 주식·ETF·암호화폐 실제 가격 일괄 조회
+async function fetchRealPrices() {
+  const US_TICKERS  = { NVIDIA:"NVDA", APPLE:"AAPL", TESLA:"TSLA", QQQ:"QQQ" };
+  const results = {};
+  await Promise.all([
+    ...Object.entries(US_TICKERS).map(async ([name, ticker]) => {
+      const p = await fetchYahooPrice(ticker);
+      if (p != null) results[name] = p;
+    }),
+    (async () => {
+      const p = await fetchUpbitPrice("KRW-BTC");
+      if (p != null) results["비트코인"] = p;
+    })(),
+  ]);
+  return results;
+}
+
 // ── API 설정 모달 ──
 function ApiSetupModal({ onSave, onClose, current }) {
   const [cid, setCid]   = useState(current.clientId || "");
@@ -313,16 +355,35 @@ export default function CompassPage() {
   const addCoach = (content, tag="tip") => setCoachMsgs(p => [...p, { role:"coach", tag, content }]);
   const addUser  = (content)            => setCoachMsgs(p => [...p, { role:"user", content }]);
 
-  // 가격 변동 (4초마다)
+  // 가격 변동: 4초마다 소폭 랜덤 + 30초마다 실제 API 갱신
   useEffect(() => {
-    const id = setInterval(() => {
+    // 초기 실제 가격 로딩
+    fetchRealPrices().then(real => {
+      if (Object.keys(real).length > 0) {
+        setPrices(prev => ({ ...prev, ...real }));
+      }
+    });
+
+    // 4초마다 소폭 랜덤 변동 (KR·ETF·KODEX200은 항상, US·CRYPTO는 API 미응답 시 fallback)
+    const tickId = setInterval(() => {
       setPrices(prev => {
         const next = { ...prev };
-        Object.keys(STOCKS).forEach(n => { next[n] = Math.max(next[n] * (1 + (Math.random()-0.495)*0.007), 0.01); });
+        Object.keys(STOCKS).forEach(n => {
+          next[n] = Math.max(next[n] * (1 + (Math.random()-0.495)*0.007), 0.01);
+        });
         return next;
       });
     }, 4000);
-    return () => clearInterval(id);
+
+    // 30초마다 실제 API 갱신
+    const apiId = setInterval(async () => {
+      const real = await fetchRealPrices();
+      if (Object.keys(real).length > 0) {
+        setPrices(prev => ({ ...prev, ...real }));
+      }
+    }, 30000);
+
+    return () => { clearInterval(tickId); clearInterval(apiId); };
   }, []);
 
   // 종목 변경 → 뉴스

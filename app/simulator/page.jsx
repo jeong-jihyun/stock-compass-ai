@@ -23,6 +23,44 @@ const STOCKS = {
 
 const INITIAL_CASH = 10_000_000;
 
+// ── 실제 주식 가격 API ──
+async function fetchYahooPrice(ticker) {
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1d`;
+    const proxy = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
+    const res = await fetch(proxy, { cache: "no-store" });
+    if (!res.ok) return null;
+    const wrapper = await res.json();
+    const data = JSON.parse(wrapper.contents);
+    return data?.chart?.result?.[0]?.meta?.regularMarketPrice ?? null;
+  } catch { return null; }
+}
+
+async function fetchUpbitPrice(market) {
+  try {
+    const res = await fetch(`https://api.upbit.com/v1/ticker?markets=${market}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.[0]?.trade_price ?? null;
+  } catch { return null; }
+}
+
+async function fetchRealPrices() {
+  const US_TICKERS = { NVIDIA:"NVDA", APPLE:"AAPL", TESLA:"TSLA", QQQ:"QQQ" };
+  const results = {};
+  await Promise.all([
+    ...Object.entries(US_TICKERS).map(async ([name, ticker]) => {
+      const p = await fetchYahooPrice(ticker);
+      if (p != null) results[name] = p;
+    }),
+    (async () => {
+      const p = await fetchUpbitPrice("KRW-BTC");
+      if (p != null) results["비트코인"] = p;
+    })(),
+  ]);
+  return results;
+}
+
 function fmt(n, isCrypto) {
   if (isCrypto) return n.toLocaleString("ko-KR", { maximumFractionDigits: 0 });
   if (n >= 1000) return n.toLocaleString("ko-KR", { maximumFractionDigits: 0 });
@@ -149,8 +187,15 @@ export default function SimulatorPage() {
   const [coachThinking, setCoachThinking] = useState(false);
   const apiKey = typeof window !== "undefined" ? sessionStorage.getItem("claude_api_key") : null;
 
-  // 가격 변동 (5초마다)
+  // 가격 변동: 5초마다 소폭 랜덤 + 30초마다 실제 API 갱신
   useEffect(() => {
+    // 초기 실제 가격 로딩
+    fetchRealPrices().then(real => {
+      if (Object.keys(real).length > 0) {
+        setPrices(prev => ({ ...prev, ...real }));
+      }
+    });
+
     const timer = setInterval(() => {
       setPrices(prev => {
         const next = { ...prev };
@@ -171,7 +216,16 @@ export default function SimulatorPage() {
         return next;
       });
     }, 5000);
-    return () => clearInterval(timer);
+
+    // 30초마다 실제 API 갱신
+    const apiTimer = setInterval(async () => {
+      const real = await fetchRealPrices();
+      if (Object.keys(real).length > 0) {
+        setPrices(prev => ({ ...prev, ...real }));
+      }
+    }, 30000);
+
+    return () => { clearInterval(timer); clearInterval(apiTimer); };
   }, [prices]);
 
   function totalValue() {
