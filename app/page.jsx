@@ -355,16 +355,37 @@ export default function CompassPage() {
   const addCoach = (content, tag="tip") => setCoachMsgs(p => [...p, { role:"coach", tag, content }]);
   const addUser  = (content)            => setCoachMsgs(p => [...p, { role:"user", content }]);
 
-  // 가격 변동: 4초마다 소폭 랜덤 + 30초마다 실제 API 갱신
+  // 가격 변동: 4초마다 소폭 랜덤 + 30초마다 실제 API 갱신 (부드러운 전환)
+  const smoothRef = useRef({});
   useEffect(() => {
-    // 초기 실제 가격 로딩
+    // 실제 가격을 10단계로 나눠 부드럽게 전환
+    function smoothTransition(targets) {
+      const steps = 10;
+      let step = 0;
+      const id = setInterval(() => {
+        step++;
+        setPrices(prev => {
+          const next = { ...prev };
+          Object.entries(targets).forEach(([n, target]) => {
+            const cur = prev[n] ?? target;
+            // 현재가와 목표가 차이가 5% 이하면 부드럽게, 초과면 더 빠르게
+            const ratio = Math.abs(target - cur) / cur;
+            const speed = ratio > 0.05 ? 0.3 : 0.1;
+            next[n] = cur + (target - cur) * speed;
+          });
+          return next;
+        });
+        if (step >= steps) clearInterval(id);
+      }, 1000);
+      smoothRef.current[Date.now()] = id;
+    }
+
+    // 초기 실제 가격 로딩 (부드럽게)
     fetchRealPrices().then(real => {
-      if (Object.keys(real).length > 0) {
-        setPrices(prev => ({ ...prev, ...real }));
-      }
+      if (Object.keys(real).length > 0) smoothTransition(real);
     });
 
-    // 4초마다 소폭 랜덤 변동 (KR·ETF·KODEX200은 항상, US·CRYPTO는 API 미응답 시 fallback)
+    // 4초마다 소폭 랜덤 변동
     const tickId = setInterval(() => {
       setPrices(prev => {
         const next = { ...prev };
@@ -375,15 +396,17 @@ export default function CompassPage() {
       });
     }, 4000);
 
-    // 30초마다 실제 API 갱신
+    // 30초마다 실제 API 갱신 (부드럽게)
     const apiId = setInterval(async () => {
       const real = await fetchRealPrices();
-      if (Object.keys(real).length > 0) {
-        setPrices(prev => ({ ...prev, ...real }));
-      }
+      if (Object.keys(real).length > 0) smoothTransition(real);
     }, 30000);
 
-    return () => { clearInterval(tickId); clearInterval(apiId); };
+    return () => {
+      clearInterval(tickId);
+      clearInterval(apiId);
+      Object.values(smoothRef.current).forEach(id => clearInterval(id));
+    };
   }, []);
 
   // 종목 변경 → 뉴스

@@ -187,13 +187,32 @@ export default function SimulatorPage() {
   const [coachThinking, setCoachThinking] = useState(false);
   const apiKey = typeof window !== "undefined" ? sessionStorage.getItem("claude_api_key") : null;
 
-  // 가격 변동: 5초마다 소폭 랜덤 + 30초마다 실제 API 갱신
+  // 가격 변동: 5초마다 소폭 랜덤 + 30초마다 실제 API 갱신 (부드러운 전환)
+  const smoothRef = useRef({});
   useEffect(() => {
-    // 초기 실제 가격 로딩
+    function smoothTransition(targets) {
+      const steps = 10;
+      let step = 0;
+      const id = setInterval(() => {
+        step++;
+        setPrices(prev => {
+          const next = { ...prev };
+          Object.entries(targets).forEach(([n, target]) => {
+            const cur = prev[n] ?? target;
+            const ratio = Math.abs(target - cur) / cur;
+            const speed = ratio > 0.05 ? 0.3 : 0.1;
+            next[n] = cur + (target - cur) * speed;
+          });
+          return next;
+        });
+        if (step >= steps) clearInterval(id);
+      }, 1000);
+      smoothRef.current[Date.now()] = id;
+    }
+
+    // 초기 실제 가격 로딩 (부드럽게)
     fetchRealPrices().then(real => {
-      if (Object.keys(real).length > 0) {
-        setPrices(prev => ({ ...prev, ...real }));
-      }
+      if (Object.keys(real).length > 0) smoothTransition(real);
     });
 
     const timer = setInterval(() => {
@@ -217,15 +236,17 @@ export default function SimulatorPage() {
       });
     }, 5000);
 
-    // 30초마다 실제 API 갱신
+    // 30초마다 실제 API 갱신 (부드럽게)
     const apiTimer = setInterval(async () => {
       const real = await fetchRealPrices();
-      if (Object.keys(real).length > 0) {
-        setPrices(prev => ({ ...prev, ...real }));
-      }
+      if (Object.keys(real).length > 0) smoothTransition(real);
     }, 30000);
 
-    return () => { clearInterval(timer); clearInterval(apiTimer); };
+    return () => {
+      clearInterval(timer);
+      clearInterval(apiTimer);
+      Object.values(smoothRef.current).forEach(id => clearInterval(id));
+    };
   }, [prices]);
 
   function totalValue() {
