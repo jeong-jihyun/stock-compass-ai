@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 📈 Stock Compass AI — Next.js 모바일웹
 
-## Getting Started
+> AI 코칭 기반 주식 투자 플랫폼 — 모바일 최적화 Next.js 앱
 
-First, run the development server:
+## 🗂️ 화면 구성
+
+| 탭 | 설명 |
+|---|---|
+| 🧭 나침반 `app/page.jsx` | 10종목 시세 · AI 종목 분석 |
+| 💹 모의투자 `app/simulator/page.jsx` | 초기자금 1천만원 · 가격 변동 · AI 코치 채팅 |
+| 📰 뉴스분석 `app/news/page.jsx` | Claude AI or 네이버 API 감성 분석 (-100~+100) |
+| 📚 학습 `app/learn/page.jsx` | 7단계 주식 기초 커리큘럼 · 퀴즈 |
+
+## ✨ 주요 기능
+
+- **모바일 최적화**: 최대 너비 430px, 하단 탭 네비게이션
+- **다크 사이버펑크 테마**: `bg:#06090f`, `accent:#00c8f0`, `accent2:#00e8a0`
+- **AI 종목 분석**: Claude API 연동 (투자 점수·리스크·체크리스트)
+- **실시간 가격 변동**: 4초마다 종목별 변동성(vol) 반영
+- **뉴스 감성 분석**: Claude 웹서치 or 네이버 검색 API
+- **API 키 보안**: `sessionStorage` 저장 (브라우저 세션 종료 시 자동 삭제)
+
+## 🛠️ 기술 스택
+
+- **Next.js 16** (App Router, JSX)
+- **React 19**
+- **Claude API** (`claude-sonnet-4-20250514`)
+- **네이버 검색 API** (선택)
+- **Vercel** 배포
+
+## 🚀 로컬 실행
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 🔑 API 키 설정
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+앱 실행 후 나침반 탭 > 종목 선택 > API 키 입력 모달에서 설정
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Claude API Key**: [console.anthropic.com](https://console.anthropic.com)
+- **네이버 Client ID/Secret**: [developers.naver.com](https://developers.naver.com) (선택)
 
-## Learn More
+## 📱 배포
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[Vercel](https://vercel.com)에 GitHub 연동 후 자동 배포
