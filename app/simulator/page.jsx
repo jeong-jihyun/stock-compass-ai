@@ -137,7 +137,7 @@ function CoachPanel({ onClose, onAsk, messages, thinking }) {
   const endRef = useRef(null);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(6,9,15,0.92)", zIndex: 300, display: "flex", flexDirection: "column", maxWidth: 430, margin: "0 auto" }}>
+    <div style={{ position: "fixed", inset: 0, background: "rgba(6,9,15,0.92)", zIndex: 300, display: "flex", flexDirection: "column", maxWidth: 720, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: `1px solid ${C.border}` }}>
         <span style={{ fontWeight: 800, fontSize: 15, color: C.accent }}>🤖 AI 투자 코치</span>
         <button onClick={onClose} style={{ background: "transparent", color: C.text2, fontSize: 20, border: "none", cursor: "pointer" }}>✕</button>
