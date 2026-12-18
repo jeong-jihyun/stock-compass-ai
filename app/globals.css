@@ -469,18 +469,17 @@ input, textarea, select {
   }
 }
 
-/* ── 반응형 표준: 폰(~767) 그대로 · 폴더블 펼침/태블릿(768~) 넓힘 · PC(1024~) 왼쪽 메뉴 ── */
+/* ── 반응형 표준: 폰(~767) 그대로 · 폴더블 펼침/태블릿(768~) 넓힘 · PC(1024~) 화면 전체 + 왼쪽 메뉴 ── */
 @media (min-width: 768px) {
   #app-shell { max-width: 720px; }
   .bottom-tabs { max-width: 720px; }
 }
 @media (min-width: 1024px) {
-  #app-shell { max-width: 1040px; padding-left: 96px; }
+  #app-shell { max-width: none; margin: 0 0 0 96px; padding: 0 max(24px, calc((100vw - 96px - 1200px) / 2)); box-shadow: none; }
   .app-main { padding-bottom: 24px; }
   .bottom-tabs {
-    top: 0; bottom: 0; height: auto;
-    left: max(0px, calc(50% - 520px)); transform: none;
-    width: 88px; max-width: none;
+    top: 0; bottom: 0; height: auto; left: 0; transform: none;
+    width: 96px; max-width: none;
     flex-direction: column; justify-content: flex-start;
     border-top: 0; border-right: 1px solid var(--border);
     padding-top: calc(var(--header-h) + 12px);
